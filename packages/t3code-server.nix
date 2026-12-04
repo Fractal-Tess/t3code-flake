@@ -31,6 +31,24 @@ stdenvNoCC.mkDerivation {
     chmod -R u+w "$app"
     rm -rf "$app/apps/desktop"
 
+    # These two headless endpoints are reachable through the encrypted
+    # NetBird mesh. Keep upstream's HTTP restrictions for all other origins.
+    peerLinkBundle=
+    for bundle in "$app"/apps/server/dist/relayTracing-*.mjs; do
+      if grep -qF '&& !isTailnetHost(parsed.hostname)) return fail(new PeerLinkError({' "$bundle"; then
+        peerLinkBundle="$bundle"
+        break
+      fi
+    done
+    if [ -z "$peerLinkBundle" ]; then
+      echo "t3code-server: peer link HTTP guard not found" >&2
+      exit 1
+    fi
+    substituteInPlace "$peerLinkBundle" \
+      --replace-fail \
+      '&& !isTailnetHost(parsed.hostname)) return fail(new PeerLinkError({' \
+      '&& !isTailnetHost(parsed.hostname) && !["http://kiwi.netbird.cloud:33773", "http://vd.netbird.cloud:33773"].includes(parsed.origin)) return fail(new PeerLinkError({'
+
     makeWrapper ${lib.getExe nodejs_24} "$out/bin/t3" \
       --add-flags "$app/apps/server/dist/bin.mjs"
 
