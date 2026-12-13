@@ -8,16 +8,16 @@
 
 let
   pname = "t3code";
-  version = "0.1.9";
+  version = "0.1.16";
 
   sources = {
     x86_64-linux = {
-      asset = "T3-Code-${version}-x86_64.AppImage";
-      hash = "sha256-0KtW3z4zjyQoSENWISl/2WOjNxWw2CCNvwg5lllXLYE=";
+      asset = "T3-Code-x86_64.AppImage";
+      hash = "sha256-oqwwCLMzUkfsCX0+CdCMr0POcYf9QPRvkw8NTkMTyN4=";
     };
     aarch64-linux = {
-      asset = "T3-Code-${version}-arm64.AppImage";
-      hash = "sha256-m8HIZp01uUgP3v1lHE/L4eDea+FLSlBorst2MfCPCPU=";
+      asset = "T3-Code-arm64.AppImage";
+      hash = "sha256-NZ+ZC/+MlWC6qtzIg8LFUk0sUBSzdnRARLTc4LPDx/k=";
     };
   };
 

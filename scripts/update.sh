@@ -32,13 +32,24 @@ github_api_get() {
   curl "${args[@]}" "$url"
 }
 
-asset_digest() {
+appimage_asset() {
   local release_json="$1"
-  local asset_name="$2"
-  local digest
+  local version="$2"
+  local arch="$3"
+  local asset
 
-  digest="$(jq -r --arg name "$asset_name" '.assets[] | select(.name == $name) | .digest' <<<"$release_json")"
-  [[ "$digest" == sha256:* ]] || fail "missing SHA-256 digest for ${asset_name}"
+  asset="$(jq -er --arg current "T3-Code-${arch}.AppImage" \
+    --arg legacy "T3-Code-${version}-${arch}.AppImage" \
+    '([.assets[] | select(.name == $current or .name == $legacy)] | sort_by(.name != $current) | first) // empty' \
+    <<<"$release_json")" || fail "missing AppImage for ${arch} in v${version}"
+  printf '%s\n' "$asset"
+}
+
+asset_digest() {
+  local digest asset_name
+  asset_name="$(jq -r '.name' <<<"$1")"
+  digest="$(jq -r '.digest' <<<"$1")"
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "missing SHA-256 digest for ${asset_name}"
   printf '%s\n' "${digest#sha256:}"
 }
 
@@ -48,7 +59,7 @@ to_sri() {
 
 main() {
   local requested_version="${1:-}"
-  local current_version release_json version x86_hash arm64_hash
+  local current_version release_json version x86_asset arm64_asset x86_name arm64_name x86_digest arm64_digest x86_hash arm64_hash
 
   require_tool curl
   require_tool jq
@@ -76,11 +87,19 @@ main() {
     exit 0
   fi
 
-  x86_hash="$(to_sri "$(asset_digest "$release_json" "T3-Code-${version}-x86_64.AppImage")")"
-  arm64_hash="$(to_sri "$(asset_digest "$release_json" "T3-Code-${version}-arm64.AppImage")")"
+  x86_asset="$(appimage_asset "$release_json" "$version" x86_64)"
+  arm64_asset="$(appimage_asset "$release_json" "$version" arm64)"
+  x86_name="$(jq -r '.name' <<<"$x86_asset")"
+  arm64_name="$(jq -r '.name' <<<"$arm64_asset")"
+  x86_digest="$(asset_digest "$x86_asset")"
+  arm64_digest="$(asset_digest "$arm64_asset")"
+  x86_hash="$(to_sri "$x86_digest")"
+  arm64_hash="$(to_sri "$arm64_digest")"
 
   sed -i \
     -e "s|^  version = \"${current_version}\";|  version = \"${version}\";|" \
+    -e "/x86_64-linux = {/,/};/ s|^      asset = .*|      asset = \"${x86_name}\";|" \
+    -e "/aarch64-linux = {/,/};/ s|^      asset = .*|      asset = \"${arm64_name}\";|" \
     -e "/x86_64-linux = {/,/};/ s|^      hash = .*|      hash = \"${x86_hash}\";|" \
     -e "/aarch64-linux = {/,/};/ s|^      hash = .*|      hash = \"${arm64_hash}\";|" \
     packages/t3code.nix
